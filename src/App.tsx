@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import ResidentApp, { type AppNotification } from './components/ResidentApp';
 import Dashboard from './components/Dashboard';
+import Icon from './components/Icon';
 import { initialMeToo, initialReports, today, type Report } from './data/reports';
 import { playStatusSound, unlockAudio } from './audio/alertSound';
 import type { Seriousness, Status } from './theme';
@@ -106,11 +107,18 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <strong>LaporKotaku · Visual &amp; audio demo (MBPJ pilot)</strong>
-        <div className="seg">
-          <button className={view === 'split' ? 'on' : ''} onClick={() => setView('split')}>Side by side</button>
-          <button className={view === 'resident' ? 'on' : ''} onClick={() => setView('resident')}>Resident app</button>
-          <button className={view === 'dashboard' ? 'on' : ''} onClick={() => setView('dashboard')}>MBPJ dashboard</button>
+        <div className="brand">
+          <span className="brand-mark"><Icon name="pin" size={18} stroke={2.4} /></span>
+          <div>
+            <strong>LaporKotaku</strong>
+            <span className="brand-sub">Visual &amp; audio demo · MBPJ pilot</span>
+          </div>
+        </div>
+        <div className="seg" role="tablist" aria-label="View">
+          <span className="seg-thumb" style={{ transform: `translateX(${['split', 'resident', 'dashboard'].indexOf(view) * 100}%)` }} />
+          <button role="tab" aria-selected={view === 'split'} className={view === 'split' ? 'on' : ''} onClick={() => setView('split')}><Icon name="split" size={15} />Side by side</button>
+          <button role="tab" aria-selected={view === 'resident'} className={view === 'resident' ? 'on' : ''} onClick={() => setView('resident')}><Icon name="smartphone" size={15} />Resident app</button>
+          <button role="tab" aria-selected={view === 'dashboard'} className={view === 'dashboard' ? 'on' : ''} onClick={() => setView('dashboard')}><Icon name="dashboard" size={15} />MBPJ dashboard</button>
         </div>
       </header>
 

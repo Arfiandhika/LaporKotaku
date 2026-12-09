@@ -2,11 +2,22 @@
 // daftar Highest Me too (FR17), Top Hoax (FR8), peta area, Forward (FR16),
 // Reject dengan alasan (FR18), Merge (FR19), statistik (FR20), ubah keparahan (FR21).
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import ReportMap from './ReportMap';
-import { Legend, StatusBadge } from './ResidentApp';
+import { Empty, Legend, Segmented, StatusBadge } from './ResidentApp';
+import Icon, { categoryIcon, type IconName } from './Icon';
+import Select from './Select';
 import { CATEGORIES, categoryLabel, type CategoryKey, type Report } from '../data/reports';
-import { SERIOUSNESS, seriousnessColor, STATUSES, type Seriousness, type Status } from '../theme';
+import { SERIOUSNESS, seriousnessColor, statusColor, STATUSES, type Seriousness, type Status } from '../theme';
+
+const STATUS_ICON: Record<Status, IconName> = {
+  Submitted: 'inbox',
+  'Under Review': 'clock',
+  'In Progress': 'refresh',
+  Resolved: 'checkCircle',
+  Rejected: 'ban',
+};
+const tint = (c: string) => ({ '--c': c }) as CSSProperties;
 
 const SERIOUSNESS_RANK: Record<Seriousness, number> = { High: 3, Moderate: 2, Low: 1 };
 const HOAX_WARNING = 5;
@@ -70,51 +81,74 @@ export default function Dashboard({ reports, onChangeStatus, onForward, onMerge,
   return (
     <div className="dashboard">
       <header className="dash-head">
-        <div>
-          <strong>LaporKotaku · Authority Dashboard</strong>
-          <div className="muted small">Majlis Bandaraya Petaling Jaya (MBPJ) · Encik Idris, Maintenance Officer · demo data</div>
+        <div className="dash-title">
+          <span className="brand-mark"><Icon name="building" size={18} /></span>
+          <div>
+            <strong>Authority Dashboard</strong>
+            <div className="muted small">Majlis Bandaraya Petaling Jaya (MBPJ) · demo data</div>
+          </div>
         </div>
-        <div className="stats">
-          {STATUSES.map((s) => (
-            <span key={s} className="stat"><StatusBadge status={s} /> {inArea.filter((r) => r.status === s).length}</span>
-          ))}
-          <span className="stat muted small">Avg. days to resolve: <strong>{avgDays}</strong></span>
+        <div className="officer">
+          <div className="officer-text"><strong>Encik Idris</strong><span className="muted small">Maintenance Officer</span></div>
+          <span className="avatar">EI</span>
         </div>
       </header>
 
+      <div className="kpis">
+        {STATUSES.map((s) => (
+          <button
+            key={s}
+            className={`kpi ${status === s ? 'on' : ''}`}
+            style={tint(statusColor[s])}
+            onClick={() => setStatus(status === s ? 'all' : s)}
+            title={`Filter: ${s}`}
+          >
+            <span className="kpi-icon"><Icon name={STATUS_ICON[s]} size={16} /></span>
+            <b>{inArea.filter((r) => r.status === s).length}</b>
+            <span>{s}</span>
+          </button>
+        ))}
+        <div className="kpi static" style={tint('#0F766E')}>
+          <span className="kpi-icon"><Icon name="clock" size={16} /></span>
+          <b>{avgDays}<small> days</small></b>
+          <span>Avg. to resolve</span>
+        </div>
+      </div>
+
       <div className="dash-grid">
         <section className="dash-list">
-          <div className="tabs">
-            <button className={tab === 'metoo' ? 'on' : ''} onClick={() => setTab('metoo')}>Highest Me too</button>
-            <button className={tab === 'hoax' ? 'on' : ''} onClick={() => setTab('hoax')}>Top Hoax</button>
-          </div>
+          <Segmented
+            value={tab}
+            onChange={setTab}
+            options={[
+              ['metoo', 'Highest Me too', 'thumbsUp'],
+              ['hoax', 'Top Hoax', 'flag'],
+            ]}
+          />
           <div className="filters">
-            <select value={category} onChange={(e) => setCategory(e.target.value as CategoryKey | 'all')} aria-label="Filter by category">
-              <option value="all">All categories</option>
-              {CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-            </select>
-            <select value={status} onChange={(e) => setStatus(e.target.value as Status | 'all')} aria-label="Filter by status">
-              <option value="all">All statuses</option>
-              {STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
+            <Select<CategoryKey | 'all'> value={category} onChange={setCategory} label="Filter by category" options={[{ value: 'all', label: 'All categories' }, ...CATEGORIES.map((c) => ({ value: c.key, label: c.label }))]} />
+            <Select<Status | 'all'> value={status} onChange={setStatus} label="Filter by status" options={[{ value: 'all', label: 'All statuses' }, ...STATUSES.map((s) => ({ value: s, label: s, dot: statusColor[s] }))]} />
           </div>
-          <p className="muted small">{tab === 'metoo' ? 'Sorted by Me too, then seriousness, then oldest first' : 'Reports with Hoax flags, most flagged first'}</p>
+          <p className="muted small list-note">{tab === 'metoo' ? 'Sorted by Me too, then seriousness, then oldest first' : 'Reports with Hoax flags, most flagged first'}</p>
           <ul>
             {list.map((r) => (
-              <li key={r.id} className={r.id === selected ? 'sel' : ''} onClick={() => select(r.id)}>
-                <div className="row-between">
-                  <strong>{r.title}</strong>
-                  <StatusBadge status={r.status} />
-                </div>
-                <div className="muted small">{r.id} · {r.street}</div>
-                <div className="small row-start">
-                  <span>👍 {r.meToo}</span>
-                  <span className="sev" style={{ background: seriousnessColor[r.seriousness] }}>{r.seriousness}</span>
-                  {r.hoax > 0 && <span className={r.hoax >= HOAX_WARNING ? 'warn' : 'muted'}>⚠ {r.hoax} Hoax{r.hoax >= HOAX_WARNING ? ', check first' : ''}</span>}
+              <li key={r.id} className={r.id === selected ? 'sel' : ''} onClick={() => select(r.id)} style={tint(statusColor[r.status])}>
+                <span className="post-icon sm"><Icon name={categoryIcon[r.category]} size={16} /></span>
+                <div className="grow">
+                  <div className="row-between top">
+                    <strong className="post-title">{r.title}</strong>
+                    <StatusBadge status={r.status} />
+                  </div>
+                  <div className="meta"><span className="mono">{r.id}</span> · {r.street}</div>
+                  <div className="small row-start">
+                    <span className="metric"><Icon name="thumbsUp" size={12} />{r.meToo}</span>
+                    <span className="sev" style={{ background: seriousnessColor[r.seriousness] }}>{r.seriousness}</span>
+                    {r.hoax > 0 && <span className={r.hoax >= HOAX_WARNING ? 'warn-chip' : 'metric muted'}><Icon name="flag" size={12} />{r.hoax} Hoax{r.hoax >= HOAX_WARNING ? ', check first' : ''}</span>}
+                  </div>
                 </div>
               </li>
             ))}
-            {list.length === 0 && <p className="hint">No reports.</p>}
+            {list.length === 0 && <Empty icon="inbox" text="No reports." />}
           </ul>
         </section>
 
@@ -124,37 +158,41 @@ export default function Dashboard({ reports, onChangeStatus, onForward, onMerge,
           </div>
           <Legend />
           {sel ? (
-            <div className="card">
-              <div className="row-between">
-                <strong>{sel.id}: {sel.title}</strong>
+            <div className="card detail-card" key={sel.id}>
+              <div className="row-between top">
+                <div className="row-start">
+                  <span className="post-icon" style={tint(statusColor[sel.status])}><Icon name={categoryIcon[sel.category]} size={20} /></span>
+                  <div>
+                    <span className="mono muted small">{sel.id}</span>
+                    <h3 className="card-title">{sel.title}</h3>
+                  </div>
+                </div>
                 <StatusBadge status={sel.status} />
               </div>
-              <div className="muted small">{categoryLabel(sel.category)} · {sel.street} · reported {sel.createdAt}</div>
-              <p>{sel.note}</p>
+              <div className="meta"><Icon name="pin" size={12} />{categoryLabel(sel.category)} · {sel.street} · reported {sel.createdAt}</div>
+              {sel.note && <p>{sel.note}</p>}
               <div className="row-start gap small">
-                Seriousness:
+                <span className="muted">Seriousness</span>
                 {SERIOUSNESS.map((s) => (
                   <button key={s} className={`sev-btn sm ${sel.seriousness === s ? 'on' : ''}`} style={{ background: seriousnessColor[s] }} onClick={() => onSeriousness(sel.id, s)}>{s}</button>
                 ))}
               </div>
 
               <div className="actions">
-                <button className={action === 'status' ? 'primary' : 'ghost'} onClick={() => setAction('status')}>Update status</button>
-                <button className={action === 'forward' ? 'primary' : 'ghost'} onClick={() => setAction('forward')}>Forward</button>
-                <button className={action === 'merge' ? 'primary' : 'ghost'} onClick={() => setAction('merge')} disabled={mergeOptions.length === 0}>Merge</button>
-                <button className={action === 'reject' ? 'danger-btn' : 'ghost danger-text'} onClick={() => setAction('reject')}>Reject</button>
+                <button className={action === 'status' ? 'primary' : 'soft'} onClick={() => setAction('status')}><Icon name="refresh" size={15} />Update status</button>
+                <button className={action === 'forward' ? 'primary' : 'soft'} onClick={() => setAction('forward')}><Icon name="forward" size={15} />Forward</button>
+                <button className={action === 'merge' ? 'primary' : 'soft'} onClick={() => setAction('merge')} disabled={mergeOptions.length === 0}><Icon name="merge" size={15} />Merge</button>
+                <button className={action === 'reject' ? 'danger-btn' : 'soft danger-text'} onClick={() => setAction('reject')}><Icon name="ban" size={15} />Reject</button>
               </div>
 
               {action === 'status' && (
                 <div className="status-form">
                   <label>
                     New status
-                    <select value={nextStatus} onChange={(e) => setNextStatus(e.target.value as Status)}>
-                      {STATUSES.filter((s) => s !== 'Rejected').map((s) => <option key={s}>{s}</option>)}
-                    </select>
+                    <Select value={nextStatus} onChange={setNextStatus} options={STATUSES.filter((s) => s !== 'Rejected').map((s) => ({ value: s, label: s, dot: statusColor[s] }))} />
                   </label>
                   <button className="primary" disabled={nextStatus === sel.status} onClick={() => { onChangeStatus(sel.id, nextStatus); setAction(null); }}>
-                    Save &amp; notify residents
+                    <Icon name="bell" size={15} />Save &amp; notify residents
                   </button>
                 </div>
               )}
@@ -163,9 +201,7 @@ export default function Dashboard({ reports, onChangeStatus, onForward, onMerge,
                 <div className="status-form">
                   <label>
                     Reason (required)
-                    <select value={reason} onChange={(e) => setReason(e.target.value)}>
-                      {REJECT_REASONS.map((x) => <option key={x}>{x}</option>)}
-                    </select>
+                    <Select value={reason} onChange={setReason} options={REJECT_REASONS.map((x) => ({ value: x, label: x }))} />
                   </label>
                   <label className="grow">
                     Note to reporter (optional)
@@ -181,9 +217,7 @@ export default function Dashboard({ reports, onChangeStatus, onForward, onMerge,
                 <div className="status-form">
                   <label>
                     Forward to
-                    <select value={forwardTo} onChange={(e) => setForwardTo(e.target.value)}>
-                      {FORWARD_TO.map((x) => <option key={x}>{x}</option>)}
-                    </select>
+                    <Select value={forwardTo} onChange={setForwardTo} options={FORWARD_TO.map((x) => ({ value: x, label: x }))} />
                   </label>
                   <button className="primary" onClick={() => { onForward(sel.id, forwardTo); setSelected(null); setAction(null); }}>Forward report</button>
                 </div>
@@ -193,10 +227,7 @@ export default function Dashboard({ reports, onChangeStatus, onForward, onMerge,
                 <div className="status-form">
                   <label>
                     Merge into
-                    <select value={mergeTarget} onChange={(e) => setMergeTarget(e.target.value)}>
-                      <option value="">Choose a report…</option>
-                      {mergeOptions.map((r) => <option key={r.id} value={r.id}>{r.id}: {r.title}</option>)}
-                    </select>
+                    <Select value={mergeTarget} onChange={setMergeTarget} options={[{ value: '', label: 'Choose a report…' }, ...mergeOptions.map((r) => ({ value: r.id, label: `${r.id}: ${r.title}` }))]} />
                   </label>
                   <button className="primary" disabled={!mergeTarget} onClick={() => { onMerge(sel.id, mergeTarget); setSelected(mergeTarget); setMergeTarget(''); setAction(null); }}>
                     Merge
@@ -206,7 +237,7 @@ export default function Dashboard({ reports, onChangeStatus, onForward, onMerge,
               )}
             </div>
           ) : (
-            <p className="hint">Select a report from the list or the map to update, forward, merge or reject it.</p>
+            <Empty icon="pin" text="Select a report from the list or the map to update, forward, merge or reject it." />
           )}
         </section>
       </div>

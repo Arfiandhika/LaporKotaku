@@ -8,6 +8,7 @@ import { theme } from './theme';
 const root = document.documentElement.style;
 root.setProperty('--font', theme.font);
 root.setProperty('--primary', theme.primary);
+root.setProperty('--primary-deep', theme.primaryDeep);
 root.setProperty('--primary-text', theme.primaryText);
 root.setProperty('--primary-soft', theme.primarySoft);
 root.setProperty('--text', theme.text);

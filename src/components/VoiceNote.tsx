@@ -4,6 +4,8 @@
 // dan rekamannya tidak disimpan.
 
 import { useRef, useState } from 'react';
+import Icon from './Icon';
+import Select from './Select';
 
 // Web Speech API belum punya tipe resmi di TypeScript
 type Recognition = {
@@ -81,13 +83,27 @@ export default function VoiceNote({ onText }: Props) {
         onPointerLeave={() => listening && stop()}
         aria-label="Hold to speak"
       >
-        <span aria-hidden>🎤</span> {listening ? 'Listening… release to finish' : 'Hold to speak'}
+        <span className="mic-icon"><Icon name="mic" size={16} /></span>
+        {listening ? (
+          <>
+            <span className="wave" aria-hidden><i /><i /><i /><i /><i /></span>
+            Listening… release
+          </>
+        ) : (
+          'Hold to speak'
+        )}
       </button>
-      <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)} aria-label="Voice language">
-        <option value="en-US">English</option>
-        <option value="ms-MY">Bahasa Melayu</option>
-      </select>
-      {interim && <p className="hint">“{interim}”</p>}
+      <Select
+        value={lang}
+        onChange={setLang}
+        label="Voice language"
+        className="select-lang"
+        options={[
+          { value: 'en-US', label: 'English' },
+          { value: 'ms-MY', label: 'Bahasa Melayu' },
+        ]}
+      />
+      {interim && <p className="interim">“{interim}”</p>}
       {error && <p className="hint error">{error}</p>}
     </div>
   );

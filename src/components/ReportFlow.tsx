@@ -2,8 +2,10 @@
 // 1. AI Generated Report (foto, lokasi, kategori)  2. Detail + cek duplikat
 // 3. Ready to send?  4. Report submitted + tracker
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import VoiceNote from './VoiceNote';
+import Icon, { categoryIcon } from './Icon';
+import { StatusBadge } from './ResidentApp';
 import {
   AUTHORITY,
   CATEGORIES,
@@ -16,8 +18,7 @@ import {
   type CategoryKey,
   type Report,
 } from '../data/reports';
-import { SERIOUSNESS, seriousnessColor, seriousnessHint, type Seriousness } from '../theme';
-import { StatusBadge } from './ResidentApp';
+import { SERIOUSNESS, seriousnessColor, seriousnessHint, statusColor, type Seriousness } from '../theme';
 
 interface Props {
   reports: Report[];
@@ -81,16 +82,18 @@ export default function ReportFlow({ reports, onClose, onSubmit, onSameIssue, on
 
   const header = (label: string, back?: () => void) => (
     <div className="flow-head">
-      {back ? <button className="back" onClick={back}>← Back</button> : <span />}
+      {back ? <button className="icon-btn" onClick={back} aria-label="Back"><Icon name="arrowLeft" size={18} /></button> : <span className="icon-btn ghosted" />}
       <strong>{label}</strong>
-      <button className="link" onClick={onClose}>Close</button>
+      <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="x" size={18} /></button>
     </div>
   );
 
   const stepper = (
     <div className="stepper">
       {['Photo', 'Details', 'Review'].map((s, i) => (
-        <span key={s} className={i + 1 <= step ? 'on' : ''}>{i + 1}. {s}</span>
+        <span key={s} className={i + 1 < step ? 'done-step' : i + 1 === step ? 'on' : ''}>
+          <i>{i + 1 < step ? <Icon name="check" size={11} stroke={3} /> : i + 1}</i>{s}
+        </span>
       ))}
     </div>
   );
@@ -100,10 +103,12 @@ export default function ReportFlow({ reports, onClose, onSubmit, onSameIssue, on
       <div className="form">
         {header('New report')}
         {stepper}
-        <h3>AI Generated Report</h3>
-        <div className="photo-placeholder">
-          📷 Photo · {photos} attached
-          <button className="link" onClick={() => setPhotos((p) => Math.min(3, p + 1))} disabled={photos >= 3}>+ Add more photos</button>
+        <h3 className="flow-title"><Icon name="sparkles" size={18} className="accent" />AI Generated Report</h3>
+        <div className="viewfinder">
+          <span className="vf-corner tl" /><span className="vf-corner tr" /><span className="vf-corner bl" /><span className="vf-corner br" />
+          <Icon name={categoryIcon[category]} size={40} stroke={1.5} />
+          <span className="vf-count"><Icon name="image" size={12} />{photos} / 3 photos</span>
+          <button className="vf-add" onClick={() => setPhotos((p) => Math.min(3, p + 1))} disabled={photos >= 3}><Icon name="plus" size={14} />Add photo</button>
         </div>
         <label>
           Location *
@@ -111,30 +116,36 @@ export default function ReportFlow({ reports, onClose, onSubmit, onSameIssue, on
             <input value={street} onChange={(e) => setStreet(e.target.value)} onBlur={() => setEditLoc(false)} autoFocus />
           ) : (
             <div className="loc-row">
-              <span>📍 {street}</span>
+              <span className="loc-pin"><Icon name="pin" size={16} /></span>
+              <span className="grow">{street}</span>
               <button className="link" onClick={() => setEditLoc(true)}>Edit</button>
             </div>
           )}
           <span className="hint">Filled in from GPS. You can edit it if it is wrong.</span>
         </label>
         <div>
-          <div className="label-row">Category {aiSuggested && <span className="ai">Suggested by AI</span>}</div>
-          {CATEGORIES.map((c) => (
-            <label key={c.key} className={`cat ${category === c.key ? 'on' : ''}`}>
-              <input
-                type="radio"
-                name="cat"
-                checked={category === c.key}
-                onChange={() => { setCategory(c.key); setAiSuggested(false); }}
-              />
-              <span>
-                <strong>{c.label}</strong>
-                <span className="muted small">{c.hint}</span>
-              </span>
-            </label>
-          ))}
+          <div className="label-row">Category {aiSuggested && <span className="ai"><Icon name="sparkles" size={11} />Suggested by AI</span>}</div>
+          <div className="cat-grid">
+            {CATEGORIES.map((c) => (
+              <label key={c.key} className={`cat ${category === c.key ? 'on' : ''}`} title={c.hint}>
+                <input
+                  type="radio"
+                  name="cat"
+                  checked={category === c.key}
+                  onChange={() => { setCategory(c.key); setAiSuggested(false); }}
+                />
+                <span className="cat-icon"><Icon name={categoryIcon[c.key]} size={18} /></span>
+                <span className="cat-text">
+                  <strong>{c.label}</strong>
+                  <span className="muted small">{c.hint}</span>
+                </span>
+              </label>
+            ))}
+          </div>
         </div>
-        <button className="primary" onClick={() => setStep(2)}>→ Continue to details</button>
+        <div className="sticky-cta">
+          <button className="primary block" onClick={() => setStep(2)}>Continue to details<Icon name="arrowRight" size={16} /></button>
+        </div>
       </div>
     );
   }
@@ -172,26 +183,28 @@ export default function ReportFlow({ reports, onClose, onSubmit, onSameIssue, on
                 style={{ background: seriousnessColor[s] }}
                 onClick={() => setSeriousness(s)}
               >
-                {seriousness === s ? '✓ ' : ''}{s}
+                {seriousness === s && <Icon name="check" size={14} stroke={3} />}{s}
               </button>
             ))}
           </div>
           <span className="hint">{seriousness ? seriousnessHint[seriousness] : 'Pick one so the council can prioritise.'}</span>
         </div>
-        <label className="check">
-          <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
-          <span>
+        <label className="switch-row">
+          <span className="set-icon"><Icon name="bell" size={17} /></span>
+          <span className="grow">
             Notify me when the status changes
-            <span className="muted small">Updates will appear in My reports. Your personal details won’t appear on the public map.</span>
+            <span className="muted small block">Updates will appear in My reports. Your personal details won’t appear on the public map.</span>
           </span>
+          <input type="checkbox" className="switch" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
         </label>
 
         <div>
-          <div className="label-row">Check for similar reports nearby</div>
-          {similar.length === 0 && <p className="hint">No open {categoryLabel(category).toLowerCase()} reports nearby. Yours looks new.</p>}
+          <div className="label-row">Similar reports nearby</div>
+          {similar.length === 0 && <div className="callout ok"><Icon name="shield" size={16} /><span>No open {categoryLabel(category).toLowerCase()} reports nearby. Yours looks new.</span></div>}
           {similar.map(({ r, d }) => (
             <div key={r.id} className="similar">
-              <div>
+              <span className="post-icon sm" style={{ '--c': statusColor[r.status] } as CSSProperties}><Icon name={categoryIcon[r.category]} size={16} /></span>
+              <div className="grow">
                 <strong>{r.title}</strong>
                 <div className="muted small">{formatDistance(d)} · {r.street}</div>
                 <StatusBadge status={r.status} />
@@ -202,8 +215,10 @@ export default function ReportFlow({ reports, onClose, onSubmit, onSameIssue, on
           {similar.length > 0 && <p className="hint">“Same issue” adds your Me too to that report instead of creating a duplicate.</p>}
         </div>
 
-        <button className="primary" disabled={!ok} onClick={() => setStep(3)}>→ Review report</button>
-        {!ok && <span className="hint">Fill in the description and seriousness to continue.</span>}
+        <div className="sticky-cta">
+          {!ok && <span className="hint center">Fill in the description and seriousness to continue.</span>}
+          <button className="primary block" disabled={!ok} onClick={() => setStep(3)}>Review report<Icon name="arrowRight" size={16} /></button>
+        </div>
       </div>
     );
   }
@@ -213,18 +228,22 @@ export default function ReportFlow({ reports, onClose, onSubmit, onSameIssue, on
       <div className="form">
         {header('New report', () => setStep(2))}
         {stepper}
-        <h3>Ready to send?</h3>
-        <dl className="summary">
-          <dt>Category</dt><dd>{categoryLabel(category)}</dd>
-          <dt>Location</dt><dd>{street}</dd>
-          <dt>Photos</dt><dd>{photos} attached</dd>
-          <dt>Title</dt><dd>{title.trim() || '(none)'}</dd>
-          <dt>Description</dt><dd>{desc}</dd>
-          <dt>Seriousness</dt><dd><span className="sev" style={{ background: seriousnessColor[seriousness ?? 'Moderate'] }}>{seriousness}</span></dd>
-          <dt>Status alerts</dt><dd>{notify ? 'On' : 'Off'}</dd>
-        </dl>
-        <p className="route">This report will be sent to <strong>{AUTHORITY}</strong>, the council for this location.</p>
-        <button className="primary" onClick={send}>Submit report</button>
+        <h3 className="flow-title">Ready to send?</h3>
+        <div className="summary-card">
+          <dl className="summary">
+            <dt>Category</dt><dd><Icon name={categoryIcon[category]} size={14} />{categoryLabel(category)}</dd>
+            <dt>Location</dt><dd><Icon name="pin" size={14} />{street}</dd>
+            <dt>Photos</dt><dd><Icon name="image" size={14} />{photos} attached</dd>
+            <dt>Title</dt><dd>{title.trim() || <span className="muted">(none)</span>}</dd>
+            <dt>Description</dt><dd>{desc}</dd>
+            <dt>Seriousness</dt><dd><span className="sev" style={{ background: seriousnessColor[seriousness ?? 'Moderate'] }}>{seriousness}</span></dd>
+            <dt>Status alerts</dt><dd>{notify ? 'On' : 'Off'}</dd>
+          </dl>
+        </div>
+        <div className="callout ok"><Icon name="building" size={16} /><span>This report will be sent to <strong>{AUTHORITY}</strong>, the council for this location.</span></div>
+        <div className="sticky-cta">
+          <button className="primary block" onClick={send}><Icon name="send" size={16} />Submit report</button>
+        </div>
       </div>
     );
   }
@@ -233,11 +252,13 @@ export default function ReportFlow({ reports, onClose, onSubmit, onSameIssue, on
   return (
     <div className="form">
       {header('Report status')}
-      <div className="done">✓</div>
-      <h3>Report submitted</h3>
-      <p className="muted">Thank you for helping keep Petaling Jaya safe. You can follow your report’s progress below.</p>
+      <div className="success">
+        <div className="done"><Icon name="check" size={30} stroke={3} /></div>
+        <h3>Report submitted</h3>
+        <p className="muted">Thank you for helping keep Petaling Jaya safe. You can follow your report’s progress below.</p>
+      </div>
       <div className="card">
-        <div className="row-between"><strong>Report #{submitted?.id}</strong><span className="badge" style={{ background: '#1F9D55' }}>Received</span></div>
+        <div className="row-between"><strong>Report #{submitted?.id}</strong><span className="badge" style={{ '--c': statusColor.Resolved } as CSSProperties}>Received</span></div>
         <div className="small">{categoryLabel(category)} · {street}</div>
         <div className="muted small">Sent to {AUTHORITY} · {seriousness} seriousness</div>
       </div>
@@ -249,8 +270,10 @@ export default function ReportFlow({ reports, onClose, onSubmit, onSameIssue, on
         <li><strong>Resolved</strong><span className="muted small">You’ll be notified when the repair is complete</span></li>
       </ol>
       <p className="hint">{notify ? 'We’ll notify you, with a sound, when the status changes.' : 'Status alerts are off for this report.'}</p>
-      <button className="ghost" onClick={onViewMine}>View my reports</button>
-      <button className="primary" onClick={onClose}>Back to home</button>
+      <div className="btn-stack">
+        <button className="primary block" onClick={onClose}><Icon name="home" size={16} />Back to home</button>
+        <button className="soft block" onClick={onViewMine}>View my reports</button>
+      </div>
     </div>
   );
 }

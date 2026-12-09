@@ -4,13 +4,14 @@
 export const theme = {
   font: "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
   primary: '#1F9D55', // tombol utama, Me too
+  primaryDeep: '#137A40', // ujung gradien tombol utama
   primaryText: '#FFFFFF',
-  primarySoft: '#DDF7E7', // header dan latar mint seperti di prototype
-  text: '#1A1A1A',
-  textMuted: '#6B7280',
+  primarySoft: '#E3F8EB', // header dan latar mint seperti di prototype
+  text: '#0F1A14',
+  textMuted: '#64748B',
   surface: '#FFFFFF',
-  background: '#F1F5F2',
-  border: '#E2E8E4',
+  background: '#F3F6F4',
+  border: '#E4EAE6',
   danger: '#DC2626', // Hoax, Reject, emergency
   warning: '#D97706',
 };

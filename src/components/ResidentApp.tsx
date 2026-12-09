@@ -1,9 +1,11 @@
 // App warga, dibuat seukuran layar HP dan mengikuti prototype hi-fi di report:
 // bottom bar Home / Camera / Profile, Help dan Emergency di pojok atas.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import ReportMap from './ReportMap';
 import ReportFlow from './ReportFlow';
+import Icon, { categoryIcon, type IconName } from './Icon';
+import Select from './Select';
 import {
   CATEGORIES,
   categoryLabel,
@@ -42,6 +44,8 @@ export interface ResidentProps {
 type Screen = { name: 'home' } | { name: 'detail'; id: string } | { name: 'report' } | { name: 'profile' } | { name: 'help' };
 type HomeTab = 'near' | 'top' | 'hoax';
 
+const tint = (c: string) => ({ '--c': c }) as CSSProperties;
+
 export default function ResidentApp(props: ResidentProps) {
   const { reports, myMeToo, notifications, toast } = props;
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
@@ -56,82 +60,108 @@ export default function ResidentApp(props: ResidentProps) {
 
   const unread = notifications.filter((n) => !n.read).length;
   const mainScreen = screen.name === 'home' || screen.name === 'profile' || screen.name === 'detail';
+  const screenKey = screen.name === 'detail' ? `detail-${screen.id}` : screen.name;
 
   return (
     <div className="phone">
-      <div className="statusbar"><span>9:41</span><span>▂▄▆ ᯤ ▮</span></div>
-
-      {mainScreen && (
-        <div className="phone-top">
-          <button className="corner" onClick={() => setScreen({ name: 'help' })}>ⓘ Help</button>
-          <button className="corner danger" onClick={() => setEmergency(true)}>Emergency ☎</button>
+      <div className="phone-screen">
+        <div className="island" aria-hidden />
+        <div className="statusbar">
+          <span>9:41</span>
+          <span className="sb-icons" aria-hidden>
+            <svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" /><rect x="4.5" y="5" width="3" height="6" rx="1" /><rect x="9" y="2.5" width="3" height="8.5" rx="1" /><rect x="13.5" y="0" width="3" height="11" rx="1" /></svg>
+            <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="3" fill="none" stroke="currentColor" opacity=".4" /><rect x="2" y="2" width="15" height="7" rx="1.6" /><rect x="21.5" y="3.5" width="1.6" height="4" rx=".8" opacity=".4" /></svg>
+          </span>
         </div>
-      )}
 
-      {toast && (
-        <div className="toast" role="status">
-          <span className="dot" style={{ background: statusColor[toast.status] }} />
-          <div>
-            <strong>{toast.title}</strong>
-            <div className="muted small">{toast.message}</div>
+        {mainScreen && (
+          <div className="phone-top">
+            <button className="corner" onClick={() => setScreen({ name: 'help' })}><Icon name="help" size={15} />Help</button>
+            <button className="corner danger" onClick={() => setEmergency(true)}><Icon name="phone" size={14} />Emergency</button>
+          </div>
+        )}
+
+        {toast && (
+          <div className="toast" role="status" key={toast.id}>
+            <span className="toast-app"><Icon name="pin" size={16} stroke={2.4} /></span>
+            <div className="grow">
+              <div className="toast-meta"><span>LAPORKOTAKU</span><span>now</span></div>
+              <strong>{toast.title}</strong>
+              <div className="toast-msg"><span className="dot" style={{ background: statusColor[toast.status] }} />{toast.message}</div>
+            </div>
+          </div>
+        )}
+
+        <div className={`phone-body ${screen.name === 'report' ? 'no-tab' : ''}`}>
+          <div className="screen" key={screenKey}>
+            {screen.name === 'home' && <Home {...props} onOpen={(id) => setScreen({ name: 'detail', id })} onMeTooPress={pressMeToo} />}
+            {screen.name === 'detail' && (
+              <Detail {...props} id={screen.id} onBack={() => setScreen({ name: 'home' })} onMeTooPress={pressMeToo} />
+            )}
+            {screen.name === 'report' && (
+              <ReportFlow
+                reports={reports}
+                onClose={() => setScreen({ name: 'home' })}
+                onSubmit={props.onSubmit}
+                onSameIssue={(id) => { if (!myMeToo.has(id)) props.onMeToo(id); setScreen({ name: 'detail', id }); }}
+                onViewMine={() => setScreen({ name: 'profile' })}
+              />
+            )}
+            {screen.name === 'profile' && <Profile {...props} unread={unread} onOpen={(id) => setScreen({ name: 'detail', id })} />}
+            {screen.name === 'help' && <Help onBack={() => setScreen({ name: 'home' })} />}
           </div>
         </div>
-      )}
 
-      <div className="phone-body">
-        {screen.name === 'home' && <Home {...props} onOpen={(id) => setScreen({ name: 'detail', id })} onMeTooPress={pressMeToo} />}
-        {screen.name === 'detail' && (
-          <Detail {...props} id={screen.id} onBack={() => setScreen({ name: 'home' })} onMeTooPress={pressMeToo} />
+        {screen.name !== 'report' && (
+          <nav className="tabbar">
+            <button className={screen.name === 'home' ? 'on' : ''} onClick={() => setScreen({ name: 'home' })}>
+              <Icon name="home" size={21} /><span>Home</span>
+            </button>
+            <button className="cam" onClick={() => setScreen({ name: 'report' })} aria-label="New report">
+              <Icon name="camera" size={24} />
+            </button>
+            <button className={screen.name === 'profile' ? 'on' : ''} onClick={() => setScreen({ name: 'profile' })}>
+              <span className="tab-icon">
+                <Icon name="user" size={21} />
+                {unread > 0 && <span className="tab-badge">{unread}</span>}
+              </span>
+              <span>Profile</span>
+            </button>
+          </nav>
         )}
-        {screen.name === 'report' && (
-          <ReportFlow
-            reports={reports}
-            onClose={() => setScreen({ name: 'home' })}
-            onSubmit={props.onSubmit}
-            onSameIssue={(id) => { if (!myMeToo.has(id)) props.onMeToo(id); setScreen({ name: 'detail', id }); }}
-            onViewMine={() => setScreen({ name: 'profile' })}
-          />
+        <div className="home-indicator" aria-hidden />
+
+        {emergency && (
+          <div className="modal-bg" onClick={() => setEmergency(false)}>
+            <div className="sheet" role="dialog" aria-modal onClick={(e) => e.stopPropagation()}>
+              <div className="sheet-grip" />
+              <span className="sheet-icon danger"><Icon name="phone" size={22} /></span>
+              <h3>Call emergency services?</h3>
+              <p>This opens your phone dialer with <strong>999</strong>, the Malaysian emergency number. Use it only when someone is in danger right now.</p>
+              <p className="hint">LaporKotaku is not an emergency service. For hazards that can wait, send a report instead.</p>
+              <div className="sheet-actions">
+                <a className="btn danger-btn" href="tel:999" onClick={() => setEmergency(false)}><Icon name="phone" size={16} />Call 999</a>
+                <button className="soft" onClick={() => setEmergency(false)}>Cancel</button>
+              </div>
+            </div>
+          </div>
         )}
-        {screen.name === 'profile' && <Profile {...props} unread={unread} onOpen={(id) => setScreen({ name: 'detail', id })} />}
-        {screen.name === 'help' && <Help onBack={() => setScreen({ name: 'home' })} />}
+
+        {confirmMeToo && (
+          <div className="modal-bg" onClick={() => setConfirmMeToo(null)}>
+            <div className="sheet" role="dialog" aria-modal onClick={(e) => e.stopPropagation()}>
+              <div className="sheet-grip" />
+              <span className="sheet-icon"><Icon name="thumbsUp" size={22} /></span>
+              <h3>Have you seen this problem too?</h3>
+              <p>Your Me too moves this report up the council's list, and you will get its status updates.</p>
+              <div className="sheet-actions">
+                <button className="primary" onClick={() => { props.onMeToo(confirmMeToo); setConfirmMeToo(null); }}><Icon name="check" size={16} />Yes, Me too</button>
+                <button className="soft" onClick={() => setConfirmMeToo(null)}>Cancel</button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
-
-      {screen.name !== 'report' && (
-        <nav className="tabbar">
-          <button className={screen.name === 'home' ? 'on' : ''} onClick={() => setScreen({ name: 'home' })}>🏠<span>Home</span></button>
-          <button className="cam" onClick={() => setScreen({ name: 'report' })} aria-label="New report">📷</button>
-          <button className={screen.name === 'profile' ? 'on' : ''} onClick={() => setScreen({ name: 'profile' })}>
-            👤<span>Profile{unread > 0 ? ` (${unread})` : ''}</span>
-          </button>
-        </nav>
-      )}
-
-      {emergency && (
-        <div className="modal-bg" onClick={() => setEmergency(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Call emergency services?</h3>
-            <p>This opens your phone dialer with <strong>999</strong>, the Malaysian emergency number. Use it only when someone is in danger right now.</p>
-            <p className="hint">LaporKotaku is not an emergency service. For hazards that can wait, send a report instead.</p>
-            <div className="row-end">
-              <button className="ghost" onClick={() => setEmergency(false)}>Cancel</button>
-              <a className="btn danger-btn" href="tel:999" onClick={() => setEmergency(false)}>Call 999</a>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {confirmMeToo && (
-        <div className="modal-bg" onClick={() => setConfirmMeToo(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Have you seen this problem too?</h3>
-            <p>Your Me too moves this report up the council's list, and you will get its status updates.</p>
-            <div className="row-end">
-              <button className="ghost" onClick={() => setConfirmMeToo(null)}>Cancel</button>
-              <button className="primary" onClick={() => { props.onMeToo(confirmMeToo); setConfirmMeToo(null); }}>Yes, Me too</button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -158,47 +188,61 @@ function Home({ reports, myMeToo, onOpen, onMeTooPress }: ResidentProps & { onOp
 
   return (
     <>
-      <div className="tabs">
-        <button className={tab === 'near' ? 'on' : ''} onClick={() => setTab('near')}>Issues near you</button>
-        <button className={tab === 'top' ? 'on' : ''} onClick={() => setTab('top')}>Top posts</button>
-        <button className={tab === 'hoax' ? 'on' : ''} onClick={() => setTab('hoax')}>Top Hoax</button>
+      <div className="hello">
+        <div>
+          <span className="muted small">Good morning,</span>
+          <h2>Aisyah</h2>
+        </div>
+        <span className="loc-chip"><Icon name="navigation" size={12} stroke={2.4} />Seksyen 14, PJ</span>
       </div>
+
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          ['near', 'Near you', 'navigation'],
+          ['top', 'Top posts', 'trending'],
+          ['hoax', 'Top Hoax', 'flag'],
+        ]}
+      />
       <div className="filters">
-        <select value={category} onChange={(e) => setCategory(e.target.value as CategoryKey | 'all')} aria-label="Filter by category">
-          <option value="all">All categories</option>
-          {CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-        </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value as Status | 'all')} aria-label="Filter by status">
-          <option value="all">All statuses</option>
-          {STATUSES.map((s) => <option key={s}>{s}</option>)}
-        </select>
+        <Select<CategoryKey | 'all'> value={category} onChange={setCategory} label="Filter by category" options={[{ value: 'all', label: 'All categories' }, ...CATEGORIES.map((c) => ({ value: c.key, label: c.label }))]} />
+        <Select<Status | 'all'> value={status} onChange={setStatus} label="Filter by status" options={[{ value: 'all', label: 'All statuses' }, ...STATUSES.map((s) => ({ value: s, label: s, dot: statusColor[s] }))]} />
       </div>
       <div className="map-box phone-map">
         <ReportMap reports={list} numbers={numbers} selectedId={selected} onSelect={setSelected} showUser zoom={13.2} />
       </div>
       <Legend />
-      {shown.length === 0 && <p className="hint">No reports match these filters.</p>}
-      {shown.map((r, i) => (
-        <div key={r.id} className={`post ${selected === r.id ? 'sel' : ''}`} onClick={() => onOpen(r.id)}>
-          <span className="num" style={{ background: statusColor[r.status] }}>{i + 1}</span>
-          <div className="post-main">
-            <div className="row-between">
-              <strong>{r.title}</strong>
-              <StatusBadge status={r.status} />
-            </div>
-            <div className="muted small">{r.street} · {formatDistance(distanceFromUser(r.lng, r.lat))}</div>
-            <div className="post-actions">
-              <button
-                className={`pill ${myMeToo.has(r.id) ? 'pill-on' : ''}`}
-                onClick={(e) => { e.stopPropagation(); onMeTooPress(r.id); }}
-              >
-                👍 Me too {r.meToo}
-              </button>
-              {r.hoax >= 5 && <span className="warn small">⚠ {r.hoax} Hoax flags</span>}
+      <div className="section-title">
+        <span>{shown.length} report{shown.length === 1 ? '' : 's'}</span>
+      </div>
+      {shown.length === 0 && <Empty icon="inbox" text="No reports match these filters." />}
+      <div className="post-list">
+        {shown.map((r, i) => (
+          <div key={r.id} className={`post ${selected === r.id ? 'sel' : ''}`} onClick={() => onOpen(r.id)} style={{ animationDelay: `${i * 35}ms` }}>
+            <span className="post-icon" style={tint(statusColor[r.status])}>
+              <Icon name={categoryIcon[r.category]} size={20} />
+              <span className="num" style={{ background: statusColor[r.status] }}>{i + 1}</span>
+            </span>
+            <div className="post-main">
+              <div className="row-between top">
+                <strong className="post-title">{r.title}</strong>
+                <StatusBadge status={r.status} />
+              </div>
+              <div className="meta"><Icon name="pin" size={12} />{r.street} · {formatDistance(distanceFromUser(r.lng, r.lat))}</div>
+              <div className="post-actions">
+                <button
+                  className={`pill ${myMeToo.has(r.id) ? 'pill-on' : ''}`}
+                  onClick={(e) => { e.stopPropagation(); onMeTooPress(r.id); }}
+                >
+                  <Icon name="thumbsUp" size={13} /> Me too <b>{r.meToo}</b>
+                </button>
+                {r.hoax >= 5 && <span className="warn-chip"><Icon name="alert" size={12} />{r.hoax} Hoax flags</span>}
+              </div>
             </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </>
   );
 }
@@ -208,58 +252,66 @@ function Home({ reports, myMeToo, onOpen, onMeTooPress }: ResidentProps & { onOp
 function Detail({ id, reports, myMeToo, myHoax, onHoax, onComment, onBack, onMeTooPress }: ResidentProps & { id: string; onBack: () => void; onMeTooPress: (id: string) => void }) {
   const [text, setText] = useState('');
   const r = reports.find((x) => x.id === id);
-  if (!r) return <p className="hint">This report was merged or removed. <button className="link" onClick={onBack}>Back</button></p>;
+  if (!r) return <Empty icon="inbox" text="This report was merged or removed." action={<button className="link" onClick={onBack}>Back</button>} />;
   const meToo = myMeToo.has(r.id);
   const hoax = myHoax.has(r.id);
+  const send = () => { if (!text.trim()) return; onComment(r.id, text.trim()); setText(''); };
 
   return (
-    <div>
-      <button className="back" onClick={onBack}>← Back</button>
-      <div className="detail-head">
-        <div className="row-between">
-          <h3>{r.title}</h3>
-          <StatusBadge status={r.status} />
-        </div>
-        <div className="muted small">
-          {r.street} · {formatDistance(distanceFromUser(r.lng, r.lat))} · {r.mine ? 'By you' : 'By a resident'}
-        </div>
+    <div className="detail">
+      <button className="back" onClick={onBack}><Icon name="arrowLeft" size={16} />Back</button>
+      <div className="hero" style={tint(statusColor[r.status])}>
+        <Icon name={categoryIcon[r.category]} size={44} stroke={1.6} />
+        <span className="hero-label"><Icon name="image" size={12} />{categoryLabel(r.category)} photo</span>
+        <span className="hero-badge"><StatusBadge status={r.status} solid /></span>
       </div>
-      <div className="photo-placeholder">📷 {categoryLabel(r.category)} photo</div>
-      <p>{r.note}</p>
-      <div className="row-start">
+      <h3 className="detail-title">{r.title}</h3>
+      <div className="meta">
+        <Icon name="pin" size={12} />{r.street} · {formatDistance(distanceFromUser(r.lng, r.lat))} · {r.mine ? 'By you' : 'By a resident'}
+      </div>
+      <div className="row-start gap-sm">
         <span className="sev" style={{ background: seriousnessColor[r.seriousness] }}>{r.seriousness}</span>
-        <span className="muted small">{categoryLabel(r.category)} · Ref {r.id}</span>
+        <span className="tag">{categoryLabel(r.category)}</span>
+        <span className="tag mono">{r.id}</span>
       </div>
-      {r.rejectReason && <p className="reject-reason">Rejected by MBPJ: {r.rejectReason}</p>}
-      {r.forwardedTo && <p className="hint">Forwarded to {r.forwardedTo}.</p>}
+      {r.note && <p className="detail-note">{r.note}</p>}
+      {r.rejectReason && <div className="callout danger"><Icon name="ban" size={16} /><span>Rejected by MBPJ: {r.rejectReason}</span></div>}
+      {r.forwardedTo && <div className="callout"><Icon name="forward" size={16} /><span>Forwarded to {r.forwardedTo}.</span></div>}
 
-      <div className="row-start gap">
+      <div className="vote-row">
         <button className={`btn-me ${meToo ? 'on' : ''}`} onClick={() => onMeTooPress(r.id)}>
-          {meToo ? '✓ Voted Me too' : '👍 Me too'} · {r.meToo}
+          <Icon name={meToo ? 'check' : 'thumbsUp'} size={16} />
+          {meToo ? 'Voted Me too' : 'Me too'} <b>{r.meToo}</b>
         </button>
         <button className={`btn-hoax ${hoax ? 'on' : ''}`} onClick={() => onHoax(r.id)}>
-          {hoax ? '✓ Flagged as Hoax' : '⚠ Hoax'} · {r.hoax}
+          <Icon name={hoax ? 'check' : 'flag'} size={16} />
+          {hoax ? 'Flagged' : 'Hoax'} <b>{r.hoax}</b>
         </button>
       </div>
 
-      <h4>Status history</h4>
-      <ol className="history">
+      <h4><Icon name="clock" size={15} />Status history</h4>
+      <ol className="timeline">
         {r.history.map((s, i) => (
-          <li key={i}>
-            <span className="dot" style={{ background: statusColor[s.status] }} />
-            <strong>{s.status}</strong> <span className="muted small">{s.date}{s.note ? ` · ${s.note}` : ''}</span>
+          <li key={i} style={tint(statusColor[s.status])} className={i === r.history.length - 1 ? 'last' : ''}>
+            <strong>{s.status}</strong>
+            <span className="muted small">{s.date}{s.note ? ` · ${s.note}` : ''}</span>
           </li>
         ))}
       </ol>
 
-      <h4>Comments</h4>
-      {r.comments.length === 0 && <p className="hint">No comments yet.</p>}
-      {r.comments.map((c, i) => (
-        <div key={i} className="comment"><strong>{c.user}</strong><div>{c.text}</div></div>
-      ))}
-      <div className="row-start gap">
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Comment…" className="grow" />
-        <button className="primary" disabled={!text.trim()} onClick={() => { onComment(r.id, text.trim()); setText(''); }}>Send</button>
+      <h4><Icon name="message" size={15} />Comments <span className="count-soft">{r.comments.length}</span></h4>
+      {r.comments.length === 0 && <p className="hint">No comments yet. Be the first.</p>}
+      <div className="comments">
+        {r.comments.map((c, i) => (
+          <div key={i} className={`comment ${c.user === 'You' ? 'me' : ''}`}>
+            <span className="avatar sm">{c.user[0]}</span>
+            <div className="bubble"><strong>{c.user}</strong><div>{c.text}</div></div>
+          </div>
+        ))}
+      </div>
+      <div className="composer">
+        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && send()} placeholder="Write a comment…" />
+        <button className="icon-btn primary" disabled={!text.trim()} onClick={send} aria-label="Send"><Icon name="send" size={16} /></button>
       </div>
     </div>
   );
@@ -278,56 +330,75 @@ function Profile({ reports, myMeToo, myHoax, notifications, soundOn, onToggleSou
 
   return (
     <div>
-      <div className="profile-head">
-        <div className="avatar">A</div>
-        <div>
-          <strong>Aisyah</strong>
-          <div className="muted small">Seksyen 14, Petaling Jaya</div>
-        </div>
-        <div className="points">⭐ 120 pts</div>
-      </div>
-
-      <h4>Notifications {unread > 0 && <span className="count">{unread}</span>}</h4>
-      {notifications.length === 0 && <p className="hint">No notifications yet. Change the status of a followed report on the MBPJ dashboard.</p>}
-      {notifications.slice(0, 5).map((n) => (
-        <div key={n.id} className={`notif ${n.read ? '' : 'unread'}`} onClick={() => onOpen(n.reportId)}>
-          <span className="dot" style={{ background: statusColor[n.status] }} />
-          <div>
-            <strong>{n.title}</strong>
-            <div className="muted small">{n.message}</div>
-            <div className="muted small">{n.time}</div>
+      <div className="profile-card">
+        <div className="profile-row">
+          <div className="avatar lg">A</div>
+          <div className="grow">
+            <strong>Aisyah</strong>
+            <div className="small op">Seksyen 14, Petaling Jaya</div>
           </div>
+          <div className="points"><Icon name="star" size={14} />120 pts</div>
         </div>
-      ))}
-      {unread > 0 && <button className="link" onClick={onReadAll}>Mark all as read</button>}
-
-      <div className="tabs">
-        <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>My reports</button>
-        <button className={tab === 'metoo' ? 'on' : ''} onClick={() => setTab('metoo')}>Me too</button>
-        <button className={tab === 'hoax' ? 'on' : ''} onClick={() => setTab('hoax')}>Hoax</button>
+        <div className="profile-stats">
+          <div><b>{reports.filter((r) => r.mine).length}</b><span>Reports</span></div>
+          <div><b>{myMeToo.size}</b><span>Me too</span></div>
+          <div><b>{reports.filter((r) => r.mine && r.status === 'Resolved').length}</b><span>Resolved</span></div>
+        </div>
       </div>
+
+      <div className="section-title">
+        <h4><Icon name="bell" size={15} />Notifications {unread > 0 && <span className="count">{unread}</span>}</h4>
+        {unread > 0 && <button className="link small" onClick={onReadAll}>Mark all as read</button>}
+      </div>
+      {notifications.length === 0 && <Empty icon="bell" text="No notifications yet. Change the status of a followed report on the MBPJ dashboard." />}
+      <div className="notif-list">
+        {notifications.slice(0, 5).map((n) => (
+          <div key={n.id} className={`notif ${n.read ? '' : 'unread'}`} onClick={() => onOpen(n.reportId)}>
+            <span className="notif-icon" style={tint(statusColor[n.status])}><Icon name={n.status === 'Resolved' ? 'checkCircle' : n.status === 'Rejected' ? 'ban' : 'refresh'} size={16} /></span>
+            <div className="grow">
+              <div className="row-between"><strong>{n.title}</strong><span className="muted small">{n.time}</span></div>
+              <div className="muted small">{n.message}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Segmented
+        value={tab}
+        onChange={setTab}
+        options={[
+          ['mine', 'My reports', 'inbox'],
+          ['metoo', 'Me too', 'thumbsUp'],
+          ['hoax', 'Hoax', 'flag'],
+        ]}
+      />
       <div className="chips">
         {(['all', ...STATUSES] as const).map((s) => (
           <button key={s} className={`chip ${status === s ? 'chip-on' : ''}`} onClick={() => setStatus(s)}>{s === 'all' ? 'All' : s}</button>
         ))}
       </div>
-      {list.length === 0 && <p className="hint">Nothing here yet.</p>}
-      {list.map((r) => (
-        <div key={r.id} className="post" onClick={() => onOpen(r.id)}>
-          <div className="post-main">
-            <div className="row-between"><strong>{r.title}</strong><StatusBadge status={r.status} /></div>
-            <div className="muted small">{r.street} · 👍 {r.meToo}</div>
+      {list.length === 0 && <Empty icon="inbox" text="Nothing here yet." />}
+      <div className="post-list">
+        {list.map((r) => (
+          <div key={r.id} className="post compact" onClick={() => onOpen(r.id)}>
+            <span className="post-icon sm" style={tint(statusColor[r.status])}><Icon name={categoryIcon[r.category]} size={17} /></span>
+            <div className="post-main">
+              <div className="row-between top"><strong className="post-title">{r.title}</strong><StatusBadge status={r.status} /></div>
+              <div className="meta">{r.street} · <Icon name="thumbsUp" size={11} /> {r.meToo}</div>
+            </div>
+            <Icon name="chevronRight" size={16} className="chev" />
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
 
       <h4>Settings</h4>
       <label className="switch-row">
-        <span>
+        <span className="set-icon"><Icon name="volume" size={17} /></span>
+        <span className="grow">
           Status alert sound
           <div className="muted small">Plays a tone when a report you follow changes status. Stays quiet when off.</div>
         </span>
-        <input type="checkbox" checked={soundOn} onChange={onToggleSound} />
+        <input type="checkbox" className="switch" checked={soundOn} onChange={onToggleSound} />
       </label>
     </div>
   );
@@ -346,23 +417,51 @@ const FAQ = [
 function Help({ onBack }: { onBack: () => void }) {
   return (
     <div>
-      <button className="back" onClick={onBack}>← Back</button>
-      <h3>Help</h3>
+      <button className="back" onClick={onBack}><Icon name="arrowLeft" size={16} />Back</button>
+      <div className="help-head">
+        <span className="sheet-icon"><Icon name="help" size={22} /></span>
+        <h3>How can we help?</h3>
+        <p className="muted small">Answers to the most common questions.</p>
+      </div>
       {FAQ.map(([q, a]) => (
         <details key={q} className="faq">
-          <summary>{q}</summary>
+          <summary>{q}<Icon name="chevronRight" size={16} className="chev" /></summary>
           <p>{a}</p>
         </details>
       ))}
-      <button className="ghost full">Contact our customer services</button>
+      <button className="ghost full"><Icon name="message" size={16} />Contact our customer services</button>
     </div>
   );
 }
 
 /* ---------- Komponen kecil ---------- */
 
-export function StatusBadge({ status }: { status: Status }) {
-  return <span className="badge" style={{ background: statusColor[status] }}>{status}</span>;
+export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string, IconName?][] }) {
+  const idx = options.findIndex(([v]) => v === value);
+  return (
+    <div className="tabs" role="tablist" style={{ '--n': options.length } as CSSProperties}>
+      <span className="tabs-thumb" style={{ transform: `translateX(${idx * 100}%)` }} />
+      {options.map(([v, label, icon]) => (
+        <button key={v} role="tab" aria-selected={v === value} className={v === value ? 'on' : ''} onClick={() => onChange(v)}>
+          {icon && <Icon name={icon} size={14} />}{label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function StatusBadge({ status, solid }: { status: Status; solid?: boolean }) {
+  return <span className={`badge ${solid ? 'solid' : ''}`} style={tint(statusColor[status])}>{status}</span>;
+}
+
+export function Empty({ icon, text, action }: { icon: IconName; text: string; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <span className="empty-icon"><Icon name={icon} size={20} /></span>
+      <p>{text}</p>
+      {action}
+    </div>
+  );
 }
 
 export function Legend() {

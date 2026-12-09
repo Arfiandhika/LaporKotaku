@@ -13,6 +13,9 @@ import { statusColor, STATUSES } from '../theme';
 
 setWorkerUrl(workerUrl);
 
+// Judul laporan diketik warga, jadi di-escape sebelum masuk ke HTML popup
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const FONT = ['Noto Sans Regular'];
 
@@ -79,6 +82,8 @@ export default function ReportMap({ reports, selectedId, onSelect, numbers, show
       attributionControl: { compact: true },
     });
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    // Atribusi OSM tetap ada, tapi dimulai dalam bentuk ikon (i) supaya tidak menutupi peta kecil
+    map.once('load', () => containerRef.current?.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show'));
     mapRef.current = map;
 
     // Dipanggil setiap style selesai dimuat (termasuk style cadangan)
@@ -105,6 +110,19 @@ export default function ReportMap({ reports, selectedId, onSelect, numbers, show
         filter: ['==', ['get', 'selected'], 1],
         paint: { 'circle-radius': 18, 'circle-color': colorExpression, 'circle-opacity': 0.25 },
       });
+      // Bayangan lembut di bawah pin
+      map.addLayer({
+        id: 'reports-shadow',
+        type: 'circle',
+        source: 'reports',
+        paint: {
+          'circle-radius': ['interpolate', ['linear'], ['get', 'meToo'], 0, 10, 30, 16],
+          'circle-color': '#0F1A14',
+          'circle-opacity': 0.18,
+          'circle-blur': 0.8,
+          'circle-translate': [0, 2],
+        },
+      });
       // Pin: makin banyak Me too, makin besar; warna mengikuti status
       map.addLayer({
         id: 'reports-points',
@@ -114,7 +132,7 @@ export default function ReportMap({ reports, selectedId, onSelect, numbers, show
           'circle-color': colorExpression,
           'circle-radius': ['interpolate', ['linear'], ['get', 'meToo'], 0, 8, 30, 13],
           'circle-stroke-color': '#FFFFFF',
-          'circle-stroke-width': 2,
+          'circle-stroke-width': 2.5,
         },
       });
       // Nomor di dalam pin
@@ -142,9 +160,10 @@ export default function ReportMap({ reports, selectedId, onSelect, numbers, show
       const f = e.features?.[0];
       if (!f) return;
       const props = f.properties as { id: string; title: string; status: string; meToo: number };
-      new Popup({ offset: 12, closeButton: false })
+      const color = statusColor[props.status as keyof typeof statusColor] ?? '#6B7280';
+      new Popup({ offset: 14, closeButton: false, className: 'lk-popup' })
         .setLngLat(e.lngLat)
-        .setHTML(`<strong>${props.title}</strong><br/><span style="color:#6B7280">${props.status} · ${props.meToo} Me too</span>`)
+        .setHTML(`<strong>${esc(props.title)}</strong><span class="lk-pop-meta"><i style="background:${color}"></i>${props.status} · ${props.meToo} Me too</span>`)
         .addTo(map);
       onSelectRef.current?.(props.id);
     });
